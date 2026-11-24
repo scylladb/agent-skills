@@ -7,9 +7,9 @@ tags: data-modeling, antipattern, allow-filtering, full-scan, performance
 
 ## Anti-Pattern: ALLOW FILTERING
 
-**`ALLOW FILTERING` forces ScyllaDB to scan every partition in the table.** When a query does not include the full partition key, ScyllaDB cannot determine which node holds the data. Adding `ALLOW FILTERING` tells ScyllaDB to scan ALL nodes and ALL partitions, then filter the results. This has O(N) cost where N is the total data size, regardless of how many rows match.
+**Without the full partition key, `ALLOW FILTERING` forces ScyllaDB to scan every partition in the table.** ScyllaDB cannot determine which node holds the data, so it reads ALL partitions on ALL nodes, then filters the results. The cost is O(N) in the total data size, regardless of how many rows match. With the full partition key restricted, `ALLOW FILTERING` scans only that one partition: the cost is the partition's size, which is acceptable when the partition is bounded.
 
-### Why It's Dangerous
+### Why It's Dangerous (Without the Partition Key)
 
 - **Full cluster scan** — every node reads every partition, serializing results back to the coordinator
 - **Unpredictable latency** — query time grows linearly with data size: acceptable on 1000 rows, catastrophic on 100 million
@@ -42,14 +42,15 @@ CREATE TABLE orders_by_customer (
     order_id uuid,
     status text,
     total decimal,
-    PRIMARY KEY (customer_id, created_at)
-) WITH CLUSTERING ORDER BY (created_at DESC);
+    PRIMARY KEY (customer_id, created_at, order_id)
+) WITH CLUSTERING ORDER BY (created_at DESC, order_id ASC);
+-- order_id keeps two orders placed in the same millisecond from overwriting each other
 
 -- Efficient: goes directly to the correct partition
 SELECT * FROM orders_by_customer WHERE customer_id = ?;
 ```
 
-### Incorrect: Filtering on Non-Primary-Key Columns
+### Incorrect: Filtering Inside a Large Partition
 
 ```sql
 CREATE TABLE products (
@@ -61,10 +62,11 @@ CREATE TABLE products (
     PRIMARY KEY (category, product_id)
 );
 
--- WRONG: in_stock is not in the primary key
+-- WRONG when the partition is large and few rows match
 SELECT * FROM products WHERE category = 'Electronics' AND in_stock = true ALLOW FILTERING;
--- Even though category (partition key) is specified, filtering on in_stock
--- requires reading every row in the partition and checking in_stock
+-- category (the partition key) limits the scan to one partition, but ScyllaDB
+-- still reads every row in it and checks in_stock. On a partition with
+-- millions of products, that is slow even if only a few rows match.
 ```
 
 ### Correct: Include Filter Columns in the Model
@@ -82,6 +84,8 @@ CREATE TABLE in_stock_products_by_category (
     PRIMARY KEY ((category, in_stock), product_id)
 );
 -- Query: WHERE category = 'Electronics' AND in_stock = true
+-- in_stock is part of the key, so a stock change moves the row: delete it from
+-- one partition and insert it into the other
 ```
 
 **Option B: Use a local secondary index** (acceptable because the query always includes the partition key — see `secondary-indexes-and-mv.md`)
@@ -92,13 +96,14 @@ CREATE INDEX ON products ((category), in_stock);
 
 ### When ALLOW FILTERING Is Acceptable
 
+- **The full partition key is restricted, the partition is bounded by the schema, and most of its rows match** — filtering then costs little more than reading the partition
 - **One-time analytics/debug queries** on small tables (< 10,000 rows) that are not in the application's critical path
 - **Development/testing** with trivial data volumes
-- **Never in production application code** — if you see `ALLOW FILTERING` in application code, it's a data model problem
+- **Never without the full partition key in production application code** — that is a data model problem
 
 ### Red Flags in Code Review
 
 If you see any of these in application code, investigate:
-- `ALLOW FILTERING` in any query string
+- `ALLOW FILTERING` in a query string, especially without the full partition key
 - A `SELECT` with a `WHERE` clause that doesn't include all partition key columns
 - Queries that work in dev but time out in production (data volume grew)

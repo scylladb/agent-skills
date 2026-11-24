@@ -69,7 +69,7 @@ WHERE queue = 'email' AND bucket = ? AND job_id > ?   -- last processed job_id
 LIMIT 100;
 ```
 
-Store the consumer's last processed `job_id` in a small table. The lower bound lets the read start after the consumed rows, and TTL removes old buckets without row deletes. If the workload needs a real queue (acknowledgements, redelivery, many competing consumers), use a message broker.
+Store the consumer's last processed `job_id` in a small table. All writes to one queue go to one partition per bucket, so a high-volume queue also needs a shard column in the partition key (see [antipattern-hot-partitions.md](antipattern-hot-partitions.md)). The lower bound lets the read start after the consumed rows, and TTL removes old buckets without row deletes. If the workload needs a real queue (acknowledgements, redelivery, many competing consumers), use a message broker.
 
 ### Avoid Accidental Tombstones
 

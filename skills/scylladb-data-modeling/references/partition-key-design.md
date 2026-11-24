@@ -14,7 +14,7 @@ tags: data-modeling, fundamentals, partition-key, composite-key, distribution, c
 1. **Every `SELECT` must include the full partition key in the `WHERE` clause** — without it, ScyllaDB must scan every node (requires `ALLOW FILTERING`)
 2. **High cardinality** — the partition key should have many distinct values to distribute data evenly across the cluster
 3. **Even distribution** — no single partition key value should receive a disproportionate share of reads or writes
-4. **Right granularity** — too fine (one row per partition) wastes clustering column benefits; too coarse (millions of rows per partition) creates large partitions
+4. **Right granularity** — one row per partition is right for key lookups. If queries read a range or a sorted set of rows, put those rows in one partition with clustering columns, but keep the partition bounded (millions of rows per partition creates large partitions)
 
 ### Simple Partition Key
 
@@ -77,9 +77,10 @@ CREATE TABLE events (
     event_time timestamp,
     event_id uuid,
     data text,
-    PRIMARY KEY ((event_type, bucket), event_time)
-) WITH CLUSTERING ORDER BY (event_time DESC);
+    PRIMARY KEY ((event_type, bucket), event_time, event_id)
+) WITH CLUSTERING ORDER BY (event_time DESC, event_id ASC);
 -- 5 event types × 100 buckets = 500 partitions → well distributed
+-- event_id keeps two events with the same event_time from overwriting each other
 ```
 
 Trade-off: queries for a single `event_type` now require reading up to 100 partitions (fan-out). Choose the bucket count based on your write rate vs. read pattern.
@@ -92,7 +93,7 @@ Trade-off: queries for a single `event_type` now require reading up to 100 parti
 | Messages in a conversation   | `conversation_id`        | All messages together         |
 | Sensor data (time-series)    | `(sensor_id, day)`       | Bounded daily partitions      |
 | Events by type (high volume) | `(event_type, bucket)`   | Distribute high-volume types  |
-| Multi-tenant SaaS            | `(tenant_id, entity_id)` | Isolate tenants                |
+| Entity in a multi-tenant app | `(tenant_id, entity_id)` | Large tenants spread out       |
 
 ### Partition Size Guidelines
 
@@ -105,9 +106,18 @@ Note: 100 MB is a design target, not ScyllaDB's current system default. The scyl
 
 ### Verify Partition Key Distribution
 
+Token values do not show skew. The Murmur3 partitioner spreads tokens over the whole range whatever the cardinality, and `SELECT token(pk) ... LIMIT n` returns the lowest tokens first, not a sample. Look at partition sizes and access counts instead:
+
 ```
--- Check the token distribution for a sample of rows
-SELECT token(partition_key_col), partition_key_col FROM my_table LIMIT 100;
+# Most-accessed partitions on this node, sampled for 10 seconds
+nodetool toppartitions <keyspace> <table> 10000
 ```
 
-Tokens should be spread across the full token range (`-2^63` to `+2^63`). If many rows cluster around a few token values, the partition key has low cardinality.
+```
+-- Partitions over the large-partition thresholds, recorded by this node when it writes SSTables
+SELECT partition_key, partition_size, rows
+FROM system.large_partitions
+WHERE keyspace_name = '<keyspace>' AND table_name = '<table>';
+```
+
+Both are per node, so check every node. In ScyllaDB Monitoring, uneven load across shards of the same node also points to a hot partition (see [antipattern-hot-partitions.md](antipattern-hot-partitions.md)).

@@ -83,15 +83,17 @@ CREATE TABLE orders (
     PRIMARY KEY (customer_id, created_at, order_id)
 );
 
--- Materialized view: orders by status
-CREATE MATERIALIZED VIEW orders_by_status AS
+-- Materialized view: look up an order by its ID
+CREATE MATERIALIZED VIEW orders_by_id AS
     SELECT * FROM orders
-    WHERE status IS NOT NULL AND customer_id IS NOT NULL
-      AND created_at IS NOT NULL AND order_id IS NOT NULL
-    PRIMARY KEY (status, created_at, order_id);
+    WHERE order_id IS NOT NULL AND customer_id IS NOT NULL
+      AND created_at IS NOT NULL
+    PRIMARY KEY (order_id, customer_id, created_at);
 ```
 
-**How it works**: Every write to the base table triggers an automatic write to the MV. The MV is a full copy of the data with a different partition key.
+**How it works**: Every write to the base table triggers an automatic write to the MV. The MV is a full copy of the data with a different partition key. The view's primary key must contain every base primary key column, plus at most one other column.
+
+The partition-key rules from `partition-key-design.md` apply to the view's key. Do not key a view on a low-cardinality column such as `status`: all orders with one status land in one large, hot view partition (see [antipattern-hot-partitions.md](antipattern-hot-partitions.md)). Avoid view key columns that change often, too: each change deletes the old view row and inserts a new one, leaving a tombstone in the view (see [tombstones.md](tombstones.md)).
 
 **When to use**:
 - You need a different partition key for the same data
@@ -102,6 +104,7 @@ CREATE MATERIALIZED VIEW orders_by_status AS
 - High write throughput — each MV doubles write cost
 - Multiple MVs on the same table — write amplification is multiplicative
 - Frequently changing MV definition — dropping and recreating a MV requires a full rebuild
+- Low-cardinality or frequently updated view key columns — hot view partitions and tombstones
 
 ### Comparison
 
