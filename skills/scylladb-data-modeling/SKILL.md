@@ -87,6 +87,7 @@ Never use `SimpleStrategy`. Tablets support only `NetworkTopologyStrategy`, and 
 New keyspaces use tablets by default (controlled by `tablets_mode_for_new_keyspaces`). Check the ScyllaDB version before using these features in a tablets keyspace:
 
 - **Materialized views and secondary indexes**: supported on tablets as of ScyllaDB 2025.4. The keyspace must stay [RF-rack-valid](https://docs.scylladb.com/manual/stable/architecture/tablets.md) for its whole lifetime.
+- **Lightweight transactions (LWT)**: supported on tablets as of ScyllaDB 2025.4 (see [lwt](references/lwt.md)).
 - **Counters**: supported on tablets as of ScyllaDB 2026.1. On older versions, put counter tables in a vnodes keyspace:
 
 ```

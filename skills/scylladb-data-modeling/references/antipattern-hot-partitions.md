@@ -41,8 +41,8 @@ CREATE TABLE orders_by_status (
     created_at timestamp,
     order_id uuid,
     total decimal,
-    PRIMARY KEY ((status, bucket), created_at)
-) WITH CLUSTERING ORDER BY (created_at DESC);
+    PRIMARY KEY ((status, bucket), created_at, order_id)
+) WITH CLUSTERING ORDER BY (created_at DESC, order_id ASC);
 -- 5 statuses × 64 buckets = 320 partitions → even distribution
 -- Trade-off: reading all 'pending' orders requires 64 parallel queries
 ```
@@ -72,8 +72,8 @@ CREATE TABLE events (
     event_time timestamp,
     event_id uuid,
     data text,
-    PRIMARY KEY ((event_date, shard), event_time)
-) WITH CLUSTERING ORDER BY (event_time DESC);
+    PRIMARY KEY ((event_date, shard), event_time, event_id)
+) WITH CLUSTERING ORDER BY (event_time DESC, event_id ASC);
 -- 256 partitions per day → writes distributed evenly
 ```
 
@@ -91,32 +91,45 @@ CREATE TABLE page_views (
 ### Correct: Distributed Counter with Shards
 
 ```sql
--- RIGHT: Shard the counter
+-- RIGHT: Shard the counter across partitions
 CREATE TABLE page_views (
     page_id text,
-    shard int,           -- 0..N
+    shard int,           -- 0..N-1
     view_count counter,
-    PRIMARY KEY (page_id, shard)
+    PRIMARY KEY ((page_id, shard))
 );
 -- Write: increment a random shard
--- Read: SELECT SUM(view_count) WHERE page_id = ? (application-side aggregation)
+-- Read: SELECT SUM(view_count) FROM page_views
+--       WHERE page_id = ? AND shard IN (0, 1, ..., N-1)
+-- Each shard is its own partition, so increments spread across nodes and shards.
+-- Shards as clustering rows, PRIMARY KEY (page_id, shard), would keep the whole
+-- counter in one partition on one shard: still hot.
 ```
 
 ### How to Detect Hot Partitions
 
 ```bash
-# Check per-shard CPU utilization
-# In ScyllaDB Monitoring, look for:
-# - Uneven CPU utilization across shards on the same node
-# - One shard consistently higher than others
-
-# Check write latency per shard
-# Large variance between shards suggests uneven load
+# Most-accessed partitions on this node, sampled for 10 seconds
+nodetool toppartitions <keyspace> <table> 10000
 ```
 
+- In ScyllaDB Monitoring, look for uneven CPU utilization or latency across shards on the same node, with one shard consistently higher than the others
+- Run `toppartitions` on the node with the busy shard; the hot keys appear at the top
+
 In ScyllaDB Cloud, use the **Monitoring** tab to check per-node metrics. If one node consistently shows higher CPU/latency than others, suspect a hot partition.
+
+### Protect the Cluster: Per-Partition Rate Limit
+
+While the model is being fixed, or for keys a client can abuse, cap the rate per partition so one key cannot saturate a shard. Requests over the limit are rejected with ScyllaDB's "Rate limit exceeded" error, so the application must handle it. The limit is approximate: the accepted rate can be up to RF times higher, so treat it as overload protection, not a quota ([per-partition rate limit](https://docs.scylladb.com/manual/stable/cql/cql-extensions.md#per-partition-rate-limit)):
+
+```sql
+ALTER TABLE myapp.page_views
+  WITH per_partition_rate_limit = {'max_writes_per_second': 100, 'max_reads_per_second': 200};
+```
+
+This protects other traffic on the shard. It does not make the hot key faster.
 
 ### When Hot Partitions Are Acceptable
 
 - **Read-heavy, small hot data** — e.g., a frequently read configuration row that fits in cache. Reads from cache are fast and don't cause the same problems as write-heavy hot partitions
-- **Temporary spikes** — a partition that's hot during a brief event (e.g., flash sale) but not sustained
+- **Short spikes well within one shard's capacity** — a key that is briefly busier than others but stays far below what one core can serve. A planned event that concentrates heavy traffic on one key (a flash sale on one product) is exactly when a hot partition hurts, so design for it in advance

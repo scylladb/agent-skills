@@ -41,17 +41,20 @@ CREATE TABLE sensor_data (
 
 ### Choosing Bucket Size
 
-| Bucket Size | Rows per Bucket (1/sec writes) | Best For |
-|-------------|-------------------------------|----------|
-| 1 minute | ~60 | Very high write rate per entity (>100/sec) |
-| 1 hour | ~3,600 | High write rate (10-100/sec) |
-| 1 day | ~86,400 | Moderate write rate (1-10/sec) |
-| 1 week | ~604,800 | Low write rate (<1/sec) |
-| 1 month | ~2.6M | Very low write rate, small row size |
+Size the bucket from the write rate per entity and the row size:
 
-**Rule of thumb**: Choose the bucket size so each partition stays under 100 MB.
+`partition_size ≈ writes_per_second_per_entity × bucket_seconds × avg_row_size_bytes`
 
-**Calculate**: `partition_size ≈ rows_per_bucket × avg_row_size_bytes`
+**Rule of thumb**: Choose the largest bucket that keeps each partition under 100 MB. Larger buckets mean fewer partitions to read for a time range.
+
+| Writes per entity | Row size | Rows per day | Bucket |
+|-------------------|----------|--------------|--------|
+| 1 per minute | 200 B | 1,440 | 1 month (~43K rows, ~9 MB) |
+| 1 per second | 200 B | 86,400 | 1 day (~17 MB) |
+| 10 per second | 200 B | 864,000 | 1 day (~173 MB is too large) → 1 hour (~7 MB) |
+| 100 per second | 1 KB | 8.6M | 1 hour (~360 MB is too large) → 10 minutes (~60 MB) |
+
+Size for the busiest entity, not the average one.
 
 ### Bucket Column Types
 
@@ -59,7 +62,7 @@ CREATE TABLE sensor_data (
 -- Date bucket (daily)
 day date,
 PRIMARY KEY ((entity_id, day), ts)
--- Application sets: day = toDate(now())
+-- Application computes day from the event time, in UTC
 
 -- Text bucket (flexible granularity)
 bucket text,

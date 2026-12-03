@@ -1,5 +1,5 @@
 ---
-title: Anti-Pattern: Unpaged Queries
+title: "Anti-Pattern: Unpaged Queries"
 impact: CRITICAL
 impactDescription: Unbounded result sets cause cluster-wide memory pressure, timeouts, and node instability
 tags: data-modeling, antipattern, paging, fetch-size, memory
@@ -13,7 +13,8 @@ A SELECT without paging asks the coordinator to assemble the entire result set b
 
 - Unbounded memory growth on the coordinator while it assembles the full result
 - Increased timeout risk on large tables
-- ScyllaDB Cloud enforces a 1 MB hard limit per page; even a high fetch_size does not remove the need for paging, since the driver may return far fewer rows per page than requested if the response would exceed this limit
+- ScyllaDB itself (not only ScyllaDB Cloud) ends a page at `query_page_size_in_bytes` of result data (default 1 MB), so a page can hold far fewer rows than the fetch size. Iterate until there is no paging state; never assume one page holds the whole result
+- An unpaged query logs a warning once its result exceeds `max_memory_for_unlimited_query_soft_limit` and fails once it exceeds `max_memory_for_unlimited_query_hard_limit`. A query that works on today's data fails as the data grows
 - Can degrade a whole shard, not just the offending query, due to ScyllaDB's shard-per-core architecture
 
 ### Incorrect: Python Driver
@@ -51,9 +52,15 @@ session.query_unpaged("SELECT * FROM events WHERE partition_key = ?", (pk,)).awa
 ### Correct: Rust Driver
 
 ```
-let mut rows_stream = session
-    .query_iter("SELECT * FROM events WHERE partition_key = ?", (pk,))
-    .await?;
+use futures::TryStreamExt;
+
+let mut rows = session
+    .query_iter("SELECT id, value FROM events WHERE partition_key = ?", (pk,))
+    .await?
+    .rows_stream::<(i64, String)>()?;
+while let Some((id, value)) = rows.try_next().await? {
+    process(id, value);
+}
 // query_iter / execute_iter page automatically.
 ```
 
@@ -65,5 +72,5 @@ let mut rows_stream = session
 
 ### How to Detect
 
-- Grep application code for `query_unpaged`, `execute_unpaged` (Rust), or `fetch_size=None` / `default_fetch_size = None` (Python)
+- Grep application code for `query_unpaged`, `execute_unpaged` (Rust), `fetch_size=None` / `default_fetch_size = None` (Python), `setFetchSize(Integer.MAX_VALUE)` (Java driver 3.x), or a page size of 0 or less in gocql (`Query.PageSize`, `Session.SetPageSize`, `ClusterConfig.PageSize`). In Java driver 4.x, `setPageSize(0)` falls back to the configured default and does not disable paging; look for a very large `setPageSize` or `basic.request.page-size` instead
 - In ScyllaDB Cloud, unusually large per-query response sizes or coordinator memory pressure isolated to specific queries is the operational signal
