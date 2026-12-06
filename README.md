@@ -67,6 +67,18 @@ Clone this repo and copy the skill folders into the appropriate directory for yo
 
 The skills follow the [Agent Skills format](https://agentskills.io).
 
+## MCP server
+
+The Claude Code plugin includes the [ScyllaDB Cloud MCP server](https://cloud.docs.scylladb.com/stable/api-docs/mcp.md):
+
+| Server | Purpose |
+|--------|---------|
+| scylladb-cloud | Create, monitor, and delete ScyllaDB Cloud clusters, and read the ScyllaDB Cloud docs |
+
+When you enable the plugin, Claude Code asks for a ScyllaDB Cloud API token. The token is optional. Without it, the skills work, but the MCP server does not connect.
+
+The `scylladb-benchmark` skill also calls the ScyllaDB Cloud REST API and AWS APIs with your credentials.
+
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and [AGENTS.md](AGENTS.md) for the skill authoring rules. AI coding agents read `AGENTS.md` (Claude Code reads it through `CLAUDE.md`).
