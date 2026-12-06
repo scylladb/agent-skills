@@ -32,7 +32,19 @@ npx skills add scylladb/agent-skills --skill scylladb-benchmark
 ```
 
 ### Claude Code plugin
-Coming soon.
+
+The plugin includes the skills and the [ScyllaDB Cloud MCP server](#mcp-server). In Claude Code 2.1.275 or later, run:
+
+```sh
+/plugin install scylladb --marketplace scylladb/agent-skills
+```
+
+In earlier versions, add the marketplace first:
+
+```sh
+/plugin marketplace add scylladb/agent-skills
+/plugin install scylladb@scylladb-plugins
+```
 
 ### Cursor plugin
 Available on the Cursor Marketplace: [ScyllaDB Agent Skills](https://cursor.com/marketplace/scylla-db).
