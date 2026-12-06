@@ -28,7 +28,9 @@ For adjacent topics, use the sibling skill instead:
 3. Help the user add the server to their MCP client. Keep the token out of git (see below).
 4. Ask the client to list the `scylladb-cloud` tools to confirm the setup.
 
-For Claude Code, use this command:
+If the ScyllaDB plugin for Claude Code is installed, the `scylladb-cloud` server is configured already. The plugin asks for the token when the user enables it, and keeps it in the secure credential store. Do not add the server again.
+
+For Claude Code without the plugin, use this command:
 
 ```bash
 claude mcp add --transport http scylladb-cloud https://mcp.cloud.scylladb.com \

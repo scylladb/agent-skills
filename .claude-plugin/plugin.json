@@ -8,6 +8,7 @@
     "url": "https://www.scylladb.com"
   },
   "homepage": "https://www.scylladb.com/product/scylladb-cloud/",
+  "privacyPolicyUrl": "https://www.scylladb.com/privacy/",
   "repository": "https://github.com/scylladb/agent-skills",
   "license": "Apache-2.0",
   "keywords": [
@@ -31,5 +32,15 @@
     "load testing",
     "cassandra-stress"
   ],
-  "skills": "./skills/"
+  "skills": "./skills/",
+  "userConfig": {
+    "scylladb_cloud_api_token": {
+      "type": "string",
+      "title": "ScyllaDB Cloud API token",
+      "description": "Personal API token for the ScyllaDB Cloud MCP server. Create it in ScyllaDB Cloud under Settings > Personal Tokens. Leave empty if you do not use ScyllaDB Cloud.",
+      "required": false,
+      "sensitive": true
+    }
+  },
+  "mcpServers": "./.mcp.json"
 }

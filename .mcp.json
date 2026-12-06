@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "scylladb-cloud": {
+      "type": "http",
+      "url": "https://mcp.cloud.scylladb.com",
+      "headers": {
+        "Authorization": "Bearer ${user_config.scylladb_cloud_api_token}"
+      }
+    }
+  }
+}
