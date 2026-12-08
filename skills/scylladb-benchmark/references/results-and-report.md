@@ -40,7 +40,7 @@ Mark a run invalid, and say why in the report, if one of these is true:
 - The measured rate is below 97% of the target. The loaders or the cluster could not keep the schedule.
 - The CPU of a loader was above 50% ([benchmarking tutorial](https://github.com/scylladb/scylladb/wiki/Benchmarking-Tutorial)).
 - The cluster is a local Docker container, or a loader ran on a laptop or a cluster node ([benchmark tips](https://docs.scylladb.com/manual/stable/operating-scylla/procedures/tips/benchmark-tips.md)).
-- The node count or the `instanceId` of the X Cloud cluster changed during the run.
+- The node count or the `instanceId` of the cluster changed during the run.
 
 A run through the public IP allowlist can be valid. Mark it "public network path" in the report.
 
