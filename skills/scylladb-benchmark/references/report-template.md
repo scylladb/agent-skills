@@ -32,9 +32,9 @@ Server-side latency: cluster Monitoring tab, <UTC start>–<UTC end> of each run
 
 | Item | Value |
 | --- | --- |
-| Cluster | <n> × <type> (<vCPU>, <RAM>), X Cloud, scaling pinned (`instanceTypeIDs` [<id>], `vcpu.min` <n>), <region>, AZ IDs <list> |
+| Cluster | <n> × <type> (<vCPU>, <RAM>), <free trial Standard cluster, expiration <h> h | X Cloud, scaling pinned (`instanceTypeIDs` [<id>], `vcpu.min` <n>)>, <region>, AZ IDs <list> |
 | ScyllaDB | <version from the Cloud API> |
-| Cluster price | <USD per node-hour> × <n> = <USD/hour> (Cloud API `POST /pricing`, <date>) |
+| Cluster price | <0 USD, free trial | <USD per node-hour> × <n> = <USD/hour> (Cloud API `POST /pricing`, <date>)> |
 | Loaders | <n> × <type>, one in each AZ ID, rack-aware, <USD/hour> each (<source>) |
 | Network | VPC peering, loader CIDR <cidr>, cluster CIDR <cidr> |
 | Tool | scylladb/cassandra-stress:4.0.0, ScyllaDB Java driver 3.11.5.20, prepared statements, token-aware, shard-aware |

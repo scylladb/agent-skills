@@ -1,13 +1,13 @@
 ---
 title: Benchmark cluster and VPC peering through the Cloud API
-tags: cloud api, api token, x cloud, scaling, instanceTypeIDs, availabilityZoneIdsOverride, cluster-preview, pricing, broadcastType, private, cidrBlock, vpc peering, allowCql, firewall, credentials
+tags: cloud api, api token, free trial, freeTier, x cloud, scaling, instanceTypeIDs, availabilityZoneIdsOverride, cluster-preview, pricing, broadcastType, private, cidrBlock, vpc peering, allowCql, firewall, credentials
 ---
 
 # Benchmark cluster and VPC peering through the Cloud API
 
 These calls use the ScyllaDB Cloud REST API at `https://api.cloud.scylladb.com` ([OpenAPI spec](https://cloud.docs.scylladb.com/stable/_static/swagger.json)). The Cloud MCP server has no VPC peering tool ([MCP docs](https://cloud.docs.scylladb.com/stable/api-docs/mcp.md)), so use the REST API for the full flow.
 
-Contents: [API token](#get-the-api-token), [IDs and prices](#look-up-ids-and-prices), [create](#create-the-cluster), [nodes and credentials](#read-the-nodes-and-the-credentials), [peering](#peer-the-loader-vpc), [options](#options), [delete](#delete-the-peering-and-the-cluster).
+Contents: [API token](#get-the-api-token), [IDs and prices](#look-up-ids-and-prices), [free trial or paid](#select-the-free-trial-or-a-paid-cluster), [create](#create-the-cluster), [nodes and credentials](#read-the-nodes-and-the-credentials), [peering](#peer-the-loader-vpc), [options](#options), [delete](#delete-the-peering-and-the-cluster).
 
 ## Get the API token
 
@@ -60,13 +60,18 @@ curl -s -X POST -H "$AUTH" -H 'content-type: application/json' "$API/pricing" --
   | jq -r '.items[0].pricing.estimates[] | select(.intervalCode == "PT1H") | .totalAmount'
 ```
 
-Multiply by the node count. Show the user the hourly cost of the cluster and the loaders. Say that the cost continues until the resources are deleted. For the default recipe, give the time from the Timing row in [SKILL.md](../SKILL.md#default-recipe-fast-path). Wait for approval.
+Multiply by the node count. Get this price also when you plan a free trial cluster. You need it if the free trial is not available.
 
-## Create the cluster
+## Select the free trial or a paid cluster
 
-X Cloud scales on storage use, and the API has no switch to turn scaling off ([autoscaling](https://cloud.docs.scylladb.com/stable/cloud-setup/autoscaling-behavior.md)). Pin the shape: allow one instance type (`instanceTypeIDs`), and set `vcpu.min` to the vCPU total of the shape. The cluster does not scale below the minimums ([scaling policy](https://cloud.docs.scylladb.com/stable/cloud-setup/create-clusters.md)).
+Use a free trial cluster first. It costs nothing. Each account has one free trial ([free trial](https://cloud.docs.scylladb.com/stable/cloud-services/free-trial.md)). A free trial cluster has these limits:
+
+- It is a Standard cluster with exactly 3 nodes of a type with `freeTier: true`. X Cloud scaling is not available.
+- The free trial is available for a limited time. Set `expiration` to the time that the test needs. ScyllaDB Cloud deletes the cluster at that time.
 
 Select 3 AZ IDs where the loader type is available. Pass them in `availabilityZoneIdsOverride`, so you can create the loaders at the same time as the cluster. The `cidrBlock` must be an allowed range that does not overlap the loader VPC ([VPC peering](https://cloud.docs.scylladb.com/stable/cluster-connections/vpc-peering/aws-vpc-peering.md)).
+
+Write two request bodies. The paid body is an X Cloud cluster. X Cloud scales on storage use, and the API has no switch to turn scaling off ([autoscaling](https://cloud.docs.scylladb.com/stable/cloud-setup/autoscaling-behavior.md)). Pin the shape: allow one instance type (`instanceTypeIDs`), and set `vcpu.min` to the vCPU total of the shape. The cluster does not scale below the minimums ([scaling policy](https://cloud.docs.scylladb.com/stable/cloud-setup/create-clusters.md)).
 
 ```sh
 curl -s -H "$AUTH" "$API/account/$ACCOUNT_ID/cloud-account" | jq -c '.data[] | select(.owner == "Scylla") | {id, cloudProviderId}'
@@ -76,19 +81,50 @@ aws ec2 describe-instance-type-offerings --region $REGION --location-type availa
 AZS="use1-az1 use1-az2 use1-az4"                  # 3 AZ IDs that are in both lists
 AZ_IDS=$(printf '"%s",' $AZS); AZ_IDS=${AZ_IDS%,}
 CLUSTER_CIDR=10.201.0.0/24
-cat > cluster.json <<EOF
+TRIAL_HOURS=3                                     # default recipe; for a longer test, the planned time + 1 h
+cat > cluster-trial.json <<EOF
 {"clusterName":"$RUN_ID","cloudProviderId":1,"regionId":$REGION_ID,"scyllaVersionId":$VERSION_ID,
  "replicationFactor":3,"userApiInterface":"CQL","broadcastType":"PRIVATE","cidrBlock":"$CLUSTER_CIDR",
  "enableDnsAssociation":true,"tablets":"enforced","encryptionAtRest":{"provider":"scylla-aws"},
- "availabilityZoneIdsOverride":[$AZ_IDS],"placement":"","freeTier":false,"jumpStart":false,"promProxy":false,
- "scaling":{"mode":"xcloud","instanceFamilies":[],"instanceTypeIDs":[$TYPE_ID],
+ "availabilityZoneIdsOverride":[$AZ_IDS],"placement":"","jumpStart":false,"promProxy":false,
+ "freeTier":true,"expiration":"${TRIAL_HOURS}h","instanceId":$TYPE_ID,"numberOfNodes":3}
+EOF
+cat > cluster-paid.json <<EOF
+{"clusterName":"$RUN_ID","cloudProviderId":1,"regionId":$REGION_ID,"scyllaVersionId":$VERSION_ID,
+ "replicationFactor":3,"userApiInterface":"CQL","broadcastType":"PRIVATE","cidrBlock":"$CLUSTER_CIDR",
+ "enableDnsAssociation":true,"tablets":"enforced","encryptionAtRest":{"provider":"scylla-aws"},
+ "availabilityZoneIdsOverride":[$AZ_IDS],"placement":"","jumpStart":false,"promProxy":false,
+ "freeTier":false,"scaling":{"mode":"xcloud","instanceFamilies":[],"instanceTypeIDs":[$TYPE_ID],
    "policies":{"storage":{"targetUtilization":0.9},"vcpu":{"min":$VCPU_MIN}}}}
 EOF
-curl -s -X POST -H "$AUTH" -H 'content-type: application/json' "$API/account/$ACCOUNT_ID/cluster-preview" \
-  --data @cluster.json | jq -c '[.data.DCs[].Racks[].Nodes[].CloudProviderInstanceTypeID]'   # $TYPE_ID for each node
-REQUEST_ID=$(curl -s -X POST -H "$AUTH" -H 'content-type: application/json' \
-  "$API/account/$ACCOUNT_ID/cluster" --data @cluster.json | jq -r .data.requestId)
+preview() { curl -s -X POST -H "$AUTH" -H 'content-type: application/json' "$API/account/$ACCOUNT_ID/cluster-preview" \
+  --data @"$1" | jq -c 'if .data then [.data.DCs[].Racks[].Nodes[].CloudProviderInstanceTypeID] else . end'; }
+preview cluster-trial.json                         # creates nothing
 ```
+
+The preview runs the free trial checks of the create call, so it creates nothing and costs nothing. Read the result:
+
+- A list with `$TYPE_ID` 3 times: the free trial is available. Set `CLUSTER_JSON=cluster-trial.json`.
+- An error with the code `040707`, `040708`, `040709`, or `040702`: the free trial is not available. `040707` means that the account has no free trial left. Run `preview cluster-paid.json`. It must show `$TYPE_ID` for each node. Set `CLUSTER_JSON=cluster-paid.json`.
+- Another error: stop, and show the error to the user.
+
+In the plan, name the cluster type:
+
+- Free trial: the cluster costs nothing. The test uses the free trial of the account, and each account has one. ScyllaDB Cloud deletes the cluster after `$TRIAL_HOURS` h.
+- Paid: the account cannot use the free trial. Give the hourly cost of the on-demand cluster. A paid cluster needs verified billing in the account.
+
+Show the hourly cost of the cluster and the loaders. Say that the cost continues until the resources are deleted. For the default recipe, give the time from the Timing row in [SKILL.md](../SKILL.md#default-recipe-fast-path). Wait for approval.
+
+## Create the cluster
+
+Send the body that the user approved:
+
+```sh
+RESP=$(curl -s -X POST -H "$AUTH" -H 'content-type: application/json' "$API/account/$ACCOUNT_ID/cluster" --data @$CLUSTER_JSON)
+REQUEST_ID=$(jq -r '.data.requestId // empty' <<< "$RESP"); [ -n "$REQUEST_ID" ] || jq -c . <<< "$RESP"
+```
+
+If the free trial create returns `040707`, the free trial was used after the preview. Show the paid plan and its cost. Get approval before you send `cluster-paid.json`. If the paid create returns `040722`, the account has no verified billing. Tell the user to add a payment method in the ScyllaDB Cloud console, and then try again.
 
 Start the loaders now ([loader-vm-aws](loader-vm-aws.md)). Then wait:
 
@@ -96,10 +132,10 @@ Start the loaders now ([loader-vm-aws](loader-vm-aws.md)). Then wait:
 until curl -s -H "$AUTH" "$API/account/$ACCOUNT_ID/cluster/request/$REQUEST_ID" \
   | jq -e '.data.status | test("COMPLETED|FAILED")' > /dev/null; do sleep 30; done
 CLUSTER_ID=$(curl -s -H "$AUTH" "$API/account/$ACCOUNT_ID/cluster/request/$REQUEST_ID" | jq -r .data.clusterId)
-curl -s -H "$AUTH" "$API/account/$ACCOUNT_ID/cluster/$CLUSTER_ID" | jq -c '.data.cluster.dataCenters[0].scaling'
+curl -s -H "$AUTH" "$API/account/$ACCOUNT_ID/cluster/$CLUSTER_ID" | jq -c '.data.cluster.dataCenters[0].scaling'   # paid cluster only
 ```
 
-The last call must show `$TYPE_ID` in `instanceTypeIDs` and `$VCPU_MIN` in `vcpu.min`. A new X Cloud cluster has an `AUTOSCALING` request with status `QUEUED` in its request list. It is not a scaling event. Check the node count and `instanceId` again after each run.
+For a paid cluster, the last call must show `$TYPE_ID` in `instanceTypeIDs` and `$VCPU_MIN` in `vcpu.min`. A new X Cloud cluster has an `AUTOSCALING` request with status `QUEUED` in its request list. It is not a scaling event. For both cluster types, the node list must show 3 nodes with the `instanceId` `$TYPE_ID` ([nodes](#read-the-nodes-and-the-credentials)). Check the node count and `instanceId` again after each run.
 
 ## Read the nodes and the credentials
 
@@ -154,3 +190,5 @@ curl -s -H "$AUTH" "$API/account/$ACCOUNT_ID/clusters" | jq -r '.data.clusters[]
 ```
 
 The cluster is gone from the list when the deletion ends. The AWS side of the peering goes to `deleted`.
+
+ScyllaDB Cloud also deletes a free trial cluster at its expiration time. It does not delete the loaders or the AWS network resources. Delete all of them when the test ends.

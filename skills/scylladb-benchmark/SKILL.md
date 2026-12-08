@@ -1,6 +1,6 @@
 ---
 name: scylladb-benchmark
-description: Run a repeatable load test of a ScyllaDB Cloud cluster on AWS with cassandra-stress, from loader VMs in a peered VPC, and write a report with a fixed results table. The default fast path measures the maximum 50/50 read/write rate at p99 ≤ 10 ms on a pinned X Cloud cluster; a user profile tests the schema and queries of the user's application. Use this skill when a user asks to benchmark, load test, or stress test ScyllaDB Cloud, to measure p50, p90, and p99 latency at a target rate, to find the maximum throughput under a latency SLA, or to check if a cluster size is enough. It does not benchmark other databases; for a comparison it gives advice only. App connections go to scylladb-cloud-setup, and schema design goes to scylladb-data-modeling. Triggers on "benchmark ScyllaDB", "load test my cluster", "stress test", "cassandra-stress", "user profile", "ops/s", "max throughput", "p99 latency", "latency SLA", "read/write ratio", "loader", "benchmark report", "benchmark comparison".
+description: Run a repeatable load test of a ScyllaDB Cloud cluster on AWS with cassandra-stress, from loader VMs in a peered VPC, and write a report with a fixed results table. The default fast path measures the maximum 50/50 read/write rate at p99 ≤ 10 ms on a free trial cluster, with a paid cluster as fallback; a user profile tests the schema and queries of the user's application. Use this skill when a user asks to benchmark, load test, or stress test ScyllaDB Cloud, to measure p50, p90, and p99 latency at a target rate, to find the maximum throughput under a latency SLA, or to check if a cluster size is enough. It does not benchmark other databases; for a comparison it gives advice only. App connections go to scylladb-cloud-setup, and schema design goes to scylladb-data-modeling. Triggers on "benchmark ScyllaDB", "load test my cluster", "stress test", "cassandra-stress", "user profile", "ops/s", "max throughput", "p99 latency", "latency SLA", "read/write ratio", "loader", "benchmark report", "benchmark comparison".
 ---
 
 # ScyllaDB Cloud benchmark
@@ -30,14 +30,14 @@ Use this recipe when the user gives no other shape or workload. It uses the most
 
 | Item | Value |
 | --- | --- |
-| Cluster | X Cloud, 3 × i4i.2xlarge, the largest AWS type with `freeTier: true` in the Cloud API instance list. Scaling pinned. |
+| Cluster | 3 × i4i.2xlarge, the largest AWS type with `freeTier: true` in the Cloud API instance list. A free trial cluster that expires after 3 h. If the free trial is not available: a paid X Cloud cluster, scaling pinned. |
 | Loaders | 3 × c7i.8xlarge, one in each cluster AZ ID, `rack=<AZ ID>` |
 | Data | 20,000,000 rows of the default `standard1` row, split across the loaders |
 | Workload | `mixed ratio(write=1,read=1)`, `cl=LOCAL_QUORUM`, `-pop dist=uniform(1..20000000)` |
 | Target | 220,000 ops/s in total: `-rate threads=400 fixed=73333/s` on each loader |
 | Timing | Populate with 300 threads on each loader, 1 min warm-up, 1 measured run of 3 min. About 16 min from the cluster create request to the first result. |
 | SLA | p99 ≤ 10 ms |
-| Expected | 220,000 ops/s at p99 about 5 ms, 0 errors, loader CPU below 20%. |
+| Expected | 220,000 ops/s at p99 about 5 ms, 0 errors, loader CPU below 20%. Measured on a paid X Cloud cluster with the same nodes. |
 
 ## Select the test
 
@@ -61,11 +61,12 @@ Ask all of these in one message. Give the default with each question.
 5. Run the target a second time to check that the result repeats? Default: no, one run.
 6. Change other items of the recipe: cluster type or size, loaders, target rate, or the public network path? Default: no change.
 
-The user can change every default. A changed cluster or loader shape has no recipe. For it, run a step search.
+The user can change every default. A changed cluster or loader shape has no recipe. For it, run a step search. A free trial cluster allows only 3 nodes of a type with `freeTier: true`. Another cluster shape needs a paid cluster.
 
 ## Core rules
 
 - **Never run a benchmark on a production cluster or production data.**
+- **Use the free trial first.** Check it with `cluster-preview`, which creates nothing. If the account cannot use the free trial, offer a paid cluster with its hourly cost. Never create a paid cluster before the user approves its cost.
 - **Show the cost first.** Show the hourly cost of the cluster and the loaders. For the default recipe, give the time from the Timing row. Do not add a buffer to it. Get approval before you create anything.
 - **Use a private connection.** Create the cluster with `"broadcastType": "PRIVATE"` and connect the loaders through VPC peering. Use the public IP allowlist only if the user asks. Say that it is less secure and adds a network path that is not representative. Mark the report "public network path".
 - **Put one loader in each cluster AZ ID** and set `rack=<AZ ID>`. A rack-aware client sends requests to coordinators in its own zone ([network costs](https://www.scylladb.com/2023/11/08/network-costs-with-scylladb/)).
@@ -81,7 +82,7 @@ The user can change every default. A changed cluster or loader shape has no reci
 ## Workflow
 
 1. **Ask the questions and get the API token** in `SCYLLADB_CLOUD_API_TOKEN`. Do not ask for the token in the chat ([cluster-and-peering](references/cluster-and-peering.md#get-the-api-token)). Record the start time.
-2. **Show the plan and the cost, and get approval** ([cluster-and-peering](references/cluster-and-peering.md#look-up-ids-and-prices), [loader-vm-aws](references/loader-vm-aws.md#price-and-size)).
+2. **Check the free trial, show the plan and the cost, and get approval** ([cluster-and-peering](references/cluster-and-peering.md#look-up-ids-and-prices), [free trial or paid](references/cluster-and-peering.md#select-the-free-trial-or-a-paid-cluster), [loader-vm-aws](references/loader-vm-aws.md#price-and-size)).
 3. **Create the cluster and the loaders at the same time.** Send the cluster request with fixed AZ IDs, then create the loader network and VMs in the same AZ IDs ([cluster-and-peering](references/cluster-and-peering.md#create-the-cluster), [loader-vm-aws](references/loader-vm-aws.md#create-the-loader-network)).
 4. **Peer the VPCs and prepare the loaders** when the cluster is ready. Source [loader-helpers.sh](scripts/loader-helpers.sh) ([cluster-and-peering](references/cluster-and-peering.md#peer-the-loader-vpc), [loader-vm-aws](references/loader-vm-aws.md#prepare-the-loaders)).
 5. **Copy the scripts, create the keyspace, and populate** from all loaders ([cassandra-stress-commands](references/cassandra-stress-commands.md)).
@@ -91,7 +92,7 @@ The user can change every default. A changed cluster or loader shape has no reci
 
 ## Quick reference
 
-- [cluster-and-peering](references/cluster-and-peering.md) — The API token, Cloud API calls for IDs, free-trial types, prices, a pinned private X Cloud cluster with fixed AZ IDs, credentials, VPC peering, Standard and public options, reuse, and deletion. Consult before you call the Cloud API or when the loaders cannot reach port 9042.
+- [cluster-and-peering](references/cluster-and-peering.md) — The API token, Cloud API calls for IDs and prices, the free trial check, a private free trial cluster or pinned X Cloud cluster with fixed AZ IDs, credentials, VPC peering, Standard and public options, reuse, and deletion. Consult before you call the Cloud API or when the loaders cannot reach port 9042.
 - [loader-vm-aws](references/loader-vm-aws.md) — AWS CLI commands for the tagged loader VPC and one loader in each AZ ID, loader price, and cleanup. Consult before you create or delete any AWS resource.
 - [cassandra-stress-commands](references/cassandra-stress-commands.md) — Script copy, keyspace, split populate, target runs, interval log, step search, and TLS. Consult before you run cassandra-stress, or when a run fails or prints no results.
 - [workload-profile](references/workload-profile.md) — How to turn the app schema and queries into a cassandra-stress YAML user profile, with an example. Consult when the user wants the workload of their app.
