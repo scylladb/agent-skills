@@ -1,5 +1,5 @@
 ---
-title: Anti-Pattern: Large Partitions
+title: "Anti-Pattern: Large Partitions"
 impact: CRITICAL
 impactDescription: Causes hot shards, slow reads, slow repair and streaming, and uneven disk usage
 tags: data-modeling, antipattern, large-partitions, unbounded-growth, compaction, hot-shard
@@ -83,7 +83,7 @@ CREATE TABLE user_activity (
 | ------------------- | -------- | -------------- | ------------------ |
 | < 100,000           | < 1 KB   | < 100 MB       | Safe                |
 | 100K – 1M           | < 1 KB   | 100 MB – 1 GB  | Monitor             |
-| > 1M                | Any      | > 1 GB         | Redesign needed     |
+| > 1M                | Any      | Often > 1 GB   | Redesign needed     |
 | Any                 | > 10 KB  | > 100 MB       | Monitor             |
 
 Note: 100 MB is a design target, not ScyllaDB's current system default. The scylla.yaml parameter that controls ScyllaDB's own large-partition warning, compaction_large_partition_warning_threshold_mb, currently defaults to 1000 MB. Designing to the stricter 100 MB target leaves headroom before the system's own warning would fire, and is a better guide for schema design than the configured default itself.
@@ -95,14 +95,19 @@ Note: 100 MB is a design target, not ScyllaDB's current system default. The scyl
 nodetool tablehistograms <keyspace>.<table>
 # Look at "Partition Size" percentiles
 # p99 > 100 MB → investigate
-
-# Check for large partitions in logs
-grep "large_partition" /var/log/syslog
-# ScyllaDB logs warnings when partitions exceed the configured threshold
 ```
+
+```
+-- Partitions this node found over the thresholds while writing SSTables
+SELECT partition_key, partition_size, rows, compaction_time
+FROM system.large_partitions
+WHERE keyspace_name = '<keyspace>' AND table_name = '<table>';
+```
+
+ScyllaDB records a partition in `system.large_partitions` when it exceeds `compaction_large_partition_warning_threshold_mb` (default 1000) or `compaction_rows_count_warning_threshold` (default 100000 rows). `system.large_rows` and `system.large_cells` do the same for oversized rows and cells. Detection is per SSTable: a partition spread over several SSTables is reported only once compaction merges enough of it into one. These tables are per node, so query every node ([large partitions table](https://docs.scylladb.com/manual/stable/troubleshooting/large-partition-table.md)). The same events also appear as warnings in the ScyllaDB log (`journalctl -u scylla-server`).
 
 ### When Large Partitions Are Acceptable
 
 - **Static or slowly growing data** — e.g., a `users` table where each user has a bounded number of attributes
 - **Known bounded cardinality** — e.g., a maximum of 50 items per order, enforced by application logic
-- **Read-rarely data** — if the partition is large but almost never read, the compaction cost may be tolerable
+- **Read-rarely data** — if the partition is large but almost never read, slow reads may be tolerable. Repair, streaming, and tablet migration still pay the full cost
