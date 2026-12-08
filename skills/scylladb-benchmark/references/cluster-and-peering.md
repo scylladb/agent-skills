@@ -1,6 +1,6 @@
 ---
 title: Benchmark cluster and VPC peering through the Cloud API
-tags: cloud api, api token, free trial, freeTier, expiration, x cloud, scaling, instanceTypeIDs, availabilityZoneIdsOverride, cluster-preview, pricing, broadcastType, private, cidrBlock, vpc peering, allowCql, firewall, credentials
+tags: cloud api, api token, free trial, freeTier, x cloud, scaling, instanceTypeIDs, availabilityZoneIdsOverride, cluster-preview, pricing, broadcastType, private, cidrBlock, vpc peering, allowCql, firewall, credentials
 ---
 
 # Benchmark cluster and VPC peering through the Cloud API
