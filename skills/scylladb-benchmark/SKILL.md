@@ -35,7 +35,7 @@ Use this recipe when the user gives no other shape or workload. It uses the most
 | Data | 20,000,000 rows of the default `standard1` row, split across the loaders |
 | Workload | `mixed ratio(write=1,read=1)`, `cl=LOCAL_QUORUM`, `-pop dist=uniform(1..20000000)` |
 | Target | 220,000 ops/s in total: `-rate threads=400 fixed=73333/s` on each loader |
-| Timing | Populate with 300 threads on each loader, 1 min warm-up, 1 measured run of 3 min. About 16 min from the cluster create request to the first result. |
+| Timing | Populate with 300 threads on each loader, 2 min warm-up, 1 measured run of 3 min. About 17 min from the cluster create request to the first result. |
 | SLA | p99 ≤ 10 ms |
 | Expected | 220,000 ops/s at p99 about 5 ms, 0 errors, loader CPU below 20%. Measured on a paid X Cloud cluster with the same nodes. |
 
@@ -52,7 +52,7 @@ Use this recipe when the user gives no other shape or workload. It uses the most
 
 ## Questions to ask first
 
-Ask all of these in one message. Give the default with each question.
+Before you ask, get the API token and run the free trial check in the default region ([free trial or paid](references/cluster-and-peering.md#select-the-free-trial-or-a-paid-cluster)). The check creates nothing. Ask all of these in one message. Give the default with each question. Start the message with the cluster type: a free trial cluster, or a paid cluster with its hourly cost.
 
 1. Workload: the default recipe, or the queries of the app in this repository? Default: the recipe. For the app, ask for the read/write ratio and the production data size.
 2. SLA. Default: p99 ≤ 10 ms, the SLA of the [i8g benchmark](https://www.scylladb.com/2026/01/22/scylladb-cloud-on-aws-i8g-and-i8ge/).
@@ -81,8 +81,8 @@ The user can change every default. A changed cluster or loader shape has no reci
 
 ## Workflow
 
-1. **Ask the questions and get the API token** in `SCYLLADB_CLOUD_API_TOKEN`. Do not ask for the token in the chat ([cluster-and-peering](references/cluster-and-peering.md#get-the-api-token)). Record the start time.
-2. **Check the free trial, show the plan and the cost, and get approval** ([cluster-and-peering](references/cluster-and-peering.md#look-up-ids-and-prices), [free trial or paid](references/cluster-and-peering.md#select-the-free-trial-or-a-paid-cluster), [loader-vm-aws](references/loader-vm-aws.md#price-and-size)).
+1. **Get the API token, check the free trial, and ask the questions.** The token goes in `SCYLLADB_CLOUD_API_TOKEN`. Do not ask for the token in the chat ([cluster-and-peering](references/cluster-and-peering.md#get-the-api-token)). Record the start time.
+2. **Show the plan and the cost, and get approval.** If the user changed the region or the cluster shape, run the free trial check again ([cluster-and-peering](references/cluster-and-peering.md#look-up-ids-and-prices), [free trial or paid](references/cluster-and-peering.md#select-the-free-trial-or-a-paid-cluster), [loader-vm-aws](references/loader-vm-aws.md#price-and-size)).
 3. **Create the cluster and the loaders at the same time.** Send the cluster request with fixed AZ IDs, then create the loader network and VMs in the same AZ IDs ([cluster-and-peering](references/cluster-and-peering.md#create-the-cluster), [loader-vm-aws](references/loader-vm-aws.md#create-the-loader-network)).
 4. **Peer the VPCs and prepare the loaders** when the cluster is ready. Source [loader-helpers.sh](scripts/loader-helpers.sh) ([cluster-and-peering](references/cluster-and-peering.md#peer-the-loader-vpc), [loader-vm-aws](references/loader-vm-aws.md#prepare-the-loaders)).
 5. **Copy the scripts, create the keyspace, and populate** from all loaders ([cassandra-stress-commands](references/cassandra-stress-commands.md)).
