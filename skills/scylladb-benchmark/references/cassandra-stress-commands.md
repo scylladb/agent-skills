@@ -50,11 +50,11 @@ Populate has no rate limit. Its `Op rate` and `Latency mean` are the first measu
 
 ## Run at the target rate
 
-Warm up once, then measure once. Discard the warm-up. The warm-up loads hot rows into the ScyllaDB cache, and it takes the stalls that can occur soon after populate. It also warms the cassandra-stress JVM on the loaders. The built-in warm-up of each run is only 50,000 operations, so it does not fill the cache. Set `-pop` on every read and mixed run. Without it, reads use `gaussian(1..1000000)`.
+Warm up once, then measure once. Discard the warm-up. The warm-up loads hot rows into the ScyllaDB cache, and it takes the stalls that can occur soon after populate. It also warms the cassandra-stress JVM on the loaders. A 1 min warm-up was not enough in a test of the default recipe: the first measured run had stalls of up to 800 ms and p99 13.7 ms, and the repeat had p99 5 ms. The built-in warm-up of each run is only 50,000 operations, so it does not fill the cache. Set `-pop` on every read and mixed run. Without it, reads use `gaussian(1..1000000)`.
 
 ```sh
 TARGET=220000; T=400          # default recipe. For other targets, get T from results-and-report.md#plan-the-load
-each "~/cs-step.sh t$TARGET-warm $TARGET $T 1m"
+each "~/cs-step.sh t$TARGET-warm $TARGET $T 2m"
 each "~/cs-step.sh t$TARGET-1 $TARGET $T 3m"; collect t$TARGET-1 $TARGET       # tell the user now
 each "~/cs-step.sh t$TARGET-2 $TARGET $T 3m"; collect t$TARGET-2 $TARGET       # only for a repeatability check
 ```

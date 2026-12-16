@@ -84,7 +84,8 @@ mv l.txt loaders.txt                      # columns: AZ ID, public IP, index, in
 ```sh
 . "$SKILL_DIR/scripts/loader-helpers.sh"
 NODES=$(jq -r '[.data.nodes[].privateIp] | join(",")' nodes.json)
-each 'cloud-init status --wait > /dev/null; docker images --format "{{.Repository}}:{{.Tag}}"'
+each 'cloud-init status --wait > /dev/null'
+each 'docker images --format "{{.Repository}}:{{.Tag}}"'   # new ssh session: the first one started before ec2-user joined the docker group
 while read AZ IP I ID; do
   scp -q -i $RUN_ID.pem scylladb_password ec2-user@$IP:.scylladb_password
   ssh -n -i $RUN_ID.pem ec2-user@$IP "chmod 600 ~/.scylladb_password; printf 'NODES=%s\nDC=%s\nRACK=%s\nLOADER=%s\nLOADERS=%s\nCS_IMAGE=scylladb/cassandra-stress:4.0.0\nSCYLLA_IMAGE=%s\n' \
