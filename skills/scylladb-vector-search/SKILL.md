@@ -26,6 +26,7 @@ For adjacent topics, use the sibling skill instead:
 - Partition keys and table design for the non-vector parts of the schema: `scylladb-data-modeling`
 - Connecting to the Cloud cluster and choosing a driver: `scylladb-cloud-setup`
 - Similarity search through the DynamoDB API instead of CQL: `scylladb-alternator`
+- Vector Store node count, RAM, and monthly cost for a workload: `scylladb-pricing`
 
 ## Where Vector Search and Full-Text Search Run
 
