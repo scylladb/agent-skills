@@ -1,6 +1,6 @@
 ---
 name: scylladb
-description: Overview of ScyllaDB and a map of the ScyllaDB agent skills, with instructions to install or fetch a skill that is missing. Use this skill when starting a project on ScyllaDB or moving an existing project to ScyllaDB, when a task covers more than one ScyllaDB area, or when no more specific ScyllaDB skill matches. Child skill scylladb-data-modeling wins for CQL schemas, keys, indexes, TTL, and compaction. Child skill scylladb-cloud-setup wins for connections, drivers, and credentials. Child skill scylladb-java-driver-migration wins for moving Java driver 3.x code to 4.x. Also use to find the skill for vector, full-text, and hybrid search, the DynamoDB API (Alternator), Kubernetes and the ScyllaDB Operator, the ScyllaDB Cloud MCP server, or benchmarks and load tests of ScyllaDB Cloud. Triggers on "ScyllaDB", "Scylla", "ScyllaDB Cloud", "get started with ScyllaDB", "use ScyllaDB", "migrate to ScyllaDB", "switch to ScyllaDB".
+description: Overview of ScyllaDB and a map of the ScyllaDB agent skills, with instructions to install or fetch a skill that is missing. Use this skill when starting a project on ScyllaDB or moving an existing project to ScyllaDB, when a task covers more than one ScyllaDB area, or when no more specific ScyllaDB skill matches. Child skill scylladb-data-modeling wins for CQL schemas, keys, indexes, TTL, and compaction. Child skill scylladb-cloud-setup wins for connections, drivers, and credentials. Child skill scylladb-java-driver-migration wins for moving Java driver 3.x code to 4.x. Also use to find the skill for vector, full-text, and hybrid search, the DynamoDB API (Alternator), Kubernetes and the ScyllaDB Operator, the ScyllaDB Cloud MCP server, benchmarks and load tests of ScyllaDB Cloud, or cost estimates against DynamoDB and Vector Search sizing. Triggers on "ScyllaDB", "Scylla", "ScyllaDB Cloud", "get started with ScyllaDB", "use ScyllaDB", "migrate to ScyllaDB", "switch to ScyllaDB".
 ---
 
 # ScyllaDB
@@ -46,6 +46,7 @@ docker run --name scylla -d -p 9042:9042 scylladb/scylla --smp 1 --memory 1G
 - **ScyllaDB Cloud MCP server** — [exposes the ScyllaDB Cloud API](https://cloud.docs.scylladb.com/stable/api-docs/mcp.md) as tools for AI agents. Beta.
 - **ScyllaDB Manager** — [schedules repairs and backups](https://manager.docs.scylladb.com/stable/index.md) on self-hosted clusters.
 - **ScyllaDB Monitoring Stack** — [Prometheus and Grafana dashboards](https://monitoring.docs.scylladb.com/stable/index.md) for self-hosted clusters.
+- **ScyllaDB calculators** — public APIs at `https://developers.scylladb.dev` that compare ScyllaDB Cloud with DynamoDB on-demand and size Vector Search clusters (the `scylladb-pricing` skill).
 
 ## ScyllaDB Documentation
 
@@ -65,6 +66,7 @@ When the task matches a row, work from that skill and not from this overview.
 | `scylladb-kubernetes` | ScyllaDB Operator, ScyllaCluster, running ScyllaDB on Kubernetes. |
 | `scylladb-cloud-mcp` | Managing ScyllaDB Cloud clusters through the Cloud MCP server. |
 | `scylladb-benchmark` | Benchmarks and load tests of ScyllaDB Cloud with cassandra-stress, p50/p90/p99 latency, maximum throughput under an SLA. |
+| `scylladb-pricing` | ScyllaDB Cloud cost estimates, savings against DynamoDB on-demand, Vector Search cluster sizing and cost. |
 | `scylladb-java-driver-migration` | Migrating a Java application from Java driver 3.x to 4.x. This skill is in the `scylladb/java-driver` repository. |
 
 ## Installing the Right Skill

@@ -2,7 +2,7 @@
   "name": "scylladb",
   "displayName": "ScyllaDB",
   "version": "1.1.0",
-  "description": "Official Claude plugin for ScyllaDB (Skills). Connect to ScyllaDB Cloud, design CQL schemas, implement Vector Search and full-text search, use the DynamoDB-compatible API (Alternator), run ScyllaDB on Kubernetes, manage clusters through the ScyllaDB Cloud MCP server, and benchmark ScyllaDB Cloud with cassandra-stress.",
+  "description": "Official Claude plugin for ScyllaDB (Skills). Connect to ScyllaDB Cloud, design CQL schemas, implement Vector Search and full-text search, use the DynamoDB-compatible API (Alternator), run ScyllaDB on Kubernetes, manage clusters through the ScyllaDB Cloud MCP server, benchmark ScyllaDB Cloud with cassandra-stress, and estimate costs against DynamoDB and for Vector Search.",
   "author": {
     "name": "ScyllaDB",
     "email": "support@scylladb.com",
@@ -31,7 +31,9 @@
     "mcp",
     "benchmark",
     "load testing",
-    "cassandra-stress"
+    "cassandra-stress",
+    "pricing",
+    "cost comparison"
   ],
   "skills": "./skills/",
   "userConfig": {
